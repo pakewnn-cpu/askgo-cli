@@ -4,5 +4,6 @@ Public entry points:
     python -m askgo.cli ask "prompt" --model <name>
     python -m askgo.cli login
     python -m askgo.cli serve
+    python -m askgo.cli --version
 """
-__version__ = "0.1.0"
+__version__ = "0.2.0"

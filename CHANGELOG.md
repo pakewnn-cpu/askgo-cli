@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Added a `--version` flag that prints the version as a single JSON object on
+  stdout (honoring the "always print one JSON object" contract) instead of
+  argparse's plain-text version line, and fixed the stale `__version__` in
+  `askgo/__init__.py` (it read 0.1.0 while the package and last release are
+  0.2.0) so the flag reports the real version.
 - Synced the README env-var table and the `config.py` docstring with the two
   variables `Config.from_env` reads but neither listed: `ASKGO_AUTH_STATE_FILE`
   (where the auth state is saved) and `ASKGO_LOGIN_TIMEOUT_S` (seconds to wait

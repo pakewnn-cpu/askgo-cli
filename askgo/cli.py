@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import ipc
+from . import __version__, ipc
 from .client import AskGoClient
 from .config import Config
 from .errors import EXIT_CLIENT, EXIT_OK, AskGoError, Result
@@ -32,6 +32,28 @@ PID_FILE = Path(".askgo/serve.pid")
 
 def _log(msg: str) -> None:
     sys.stderr.write(f"[askgo] {msg}\n")
+
+
+class _VersionAction(argparse.Action):
+    """Print the version as a single JSON object, then exit.
+
+    argparse's built-in ``--version`` action prints a plain-text line, which
+    would break the "always print one JSON object on stdout" contract. We also
+    can't just store a flag: the subparser is required, so a bare
+    ``askgo --version`` would error on the missing command. Firing the action
+    during parsing (before that check) keeps the JSON contract intact.
+    """
+
+    def __init__(self, version: str, **kwargs) -> None:
+        kwargs["nargs"] = 0
+        kwargs["default"] = argparse.SUPPRESS
+        kwargs.setdefault("help", "print the version as JSON and exit")
+        super().__init__(**kwargs)
+        self.version = version
+
+    def __call__(self, parser, namespace, values, option_string=None) -> None:
+        sys.stdout.write(json.dumps({"ok": True, "version": self.version}, indent=2) + "\n")
+        parser.exit(EXIT_OK)
 
 
 # --------------------------------------------------------------------------
@@ -239,6 +261,7 @@ def cmd_ask(cfg: Config, args) -> tuple[Result, int]:
 # --------------------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="askgo", description="Drive askgo.ai via Playwright.")
+    p.add_argument("--version", action=_VersionAction, version=__version__)
     p.add_argument("--base-url", dest="base_url")
     p.add_argument("--state-file", dest="state_file")
     p.add_argument("--timeout", dest="timeout", type=int)

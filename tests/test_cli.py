@@ -1,7 +1,11 @@
-"""CLI argument parsing and the port helper."""
+"""CLI argument parsing, the port helper, and the --version flag."""
+import io
+import json
 import unittest
+from contextlib import redirect_stdout
 
-from askgo.cli import _port_from_url, build_parser
+from askgo import __version__
+from askgo.cli import _port_from_url, build_parser, main
 
 
 class TestParser(unittest.TestCase):
@@ -39,6 +43,18 @@ class TestPortFromUrl(unittest.TestCase):
 
     def test_missing_port_falls_back(self):
         self.assertEqual(_port_from_url("http://127.0.0.1"), 9222)
+
+
+class TestVersion(unittest.TestCase):
+    def test_version_prints_single_json_object(self):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            with self.assertRaises(SystemExit) as ctx:
+                main(["--version"])
+        self.assertEqual(ctx.exception.code, 0)
+        payload = json.loads(buf.getvalue())  # must be one parseable JSON object
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["version"], __version__)
 
 
 if __name__ == "__main__":

@@ -63,6 +63,7 @@ python -m askgo.cli serve &            # in one terminal
 python -m askgo.cli ask "what was my last question?"   # continues the chat
 python -m askgo.cli ask "and now..." --new-session      # start a fresh chat
 python -m askgo.cli stop               # stop the serve browser
+python -m askgo.cli --version          # print the version as JSON, like every run
 ```
 
 `ask` decides for itself: if a `serve` browser is reachable on the CDP endpoint
