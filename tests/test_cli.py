@@ -1,11 +1,14 @@
-"""CLI argument parsing, the port helper, and the --version flag."""
+"""CLI argument parsing, the port helper, the --version flag, and the
+    serve-reachability probe."""
 import io
 import json
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 from askgo import __version__
-from askgo.cli import _port_from_url, build_parser, main
+from askgo.cli import _port_from_url, _serve_reachable, build_parser, main
+from askgo.config import Config
 
 
 class TestParser(unittest.TestCase):
@@ -55,6 +58,49 @@ class TestVersion(unittest.TestCase):
         payload = json.loads(buf.getvalue())  # must be one parseable JSON object
         self.assertTrue(payload["ok"])
         self.assertEqual(payload["version"], __version__)
+
+
+class _Ctx:
+    """A minimal context-manager stand-in for urllib's response object."""
+
+    def __init__(self, status: int) -> None:
+        self.status = status
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+
+class TestServeReachable(unittest.TestCase):
+    """The serve probe retries a few times instead of giving up on one miss."""
+
+    def test_retries_until_reachable(self):
+        cfg = Config()
+        calls = {"n": 0}
+
+        def fake_urlopen(url, timeout=2):
+            calls["n"] += 1
+            if calls["n"] < 3:
+                raise ConnectionError("serve not up yet")
+            return _Ctx(200)
+
+        with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen), mock.patch("askgo.cli.time.sleep", return_value=None):
+            self.assertTrue(_serve_reachable(cfg, attempts=3, delay_s=0.5))
+        self.assertEqual(calls["n"], 3)
+
+    def test_gives_up_after_attempts(self):
+        cfg = Config()
+        calls = {"n": 0}
+
+        def fake_urlopen(url, timeout=2):
+            calls["n"] += 1
+            raise ConnectionError("nothing listening")
+
+        with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen), mock.patch("askgo.cli.time.sleep", return_value=None):
+            self.assertFalse(_serve_reachable(cfg, attempts=3, delay_s=0.5))
+        self.assertEqual(calls["n"], 3)
 
 
 if __name__ == "__main__":

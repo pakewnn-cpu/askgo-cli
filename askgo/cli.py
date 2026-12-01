@@ -64,13 +64,30 @@ def _port_from_url(url: str) -> int:
     return p.port or 9222
 
 
-def _serve_reachable(cfg: Config) -> bool:
-    try:
-        import urllib.request
-        with urllib.request.urlopen(cfg.serve_url + "/json/version", timeout=2) as r:
-            return r.status == 200
-    except Exception:  # noqa: BLE001
-        return False
+def _serve_reachable(cfg: Config, attempts: int = 3, delay_s: float = 0.5) -> bool:
+    """Probe the serve CDP endpoint, retrying a few times.
+
+    A `serve` browser takes a moment to launch Chromium and open its CDP port,
+    so a single probe fired right after `serve &` can miss it and silently fall
+    back to a fresh ephemeral browser (losing the "conversation carries on"
+    behavior). A short retry loop makes that path reliable; the worst-case
+    added latency (~1s when nothing is listening) is small next to a browser
+    launch, which is the slow part anyway.
+    """
+    import urllib.request
+
+    url = cfg.serve_url + "/json/version"
+    attempts = max(1, attempts)
+    for i in range(attempts):
+        try:
+            with urllib.request.urlopen(url, timeout=2) as r:
+                if r.status == 200:
+                    return True
+        except Exception:  # noqa: BLE001
+            pass
+        if i < attempts - 1:
+            time.sleep(delay_s)
+    return False
 
 
 # --------------------------------------------------------------------------

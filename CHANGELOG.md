@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Made the `serve` reachability probe retry a few times instead of giving up on
+  a single miss: a `serve` browser takes a moment to launch Chromium and open
+  its CDP port, so an `ask` fired right after `serve &` could probe once, miss
+  it, and silently fall back to a fresh ephemeral browser (losing the multi-turn
+  conversation). It now retries with a short backoff, with a regression test in
+  `tests/test_cli.py`.
 - Added a `--version` flag that prints the version as a single JSON object on
   stdout (honoring the "always print one JSON object" contract) instead of
   argparse's plain-text version line, and fixed the stale `__version__` in
