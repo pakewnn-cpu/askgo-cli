@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Added a `--compact` global flag that prints the result as a single-line JSON
+  object instead of the default indented form, which is friendlier when piping
+  or teeing a run into a log file. The output stays one parseable JSON object
+  either way; covered by a new test in `tests/test_cli.py`.
 - Made the `serve` reachability probe retry a few times instead of giving up on
   a single miss: a `serve` browser takes a moment to launch Chromium and open
   its CDP port, so an `ask` fired right after `serve &` could probe once, miss

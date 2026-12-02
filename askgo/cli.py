@@ -282,6 +282,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--base-url", dest="base_url")
     p.add_argument("--state-file", dest="state_file")
     p.add_argument("--timeout", dest="timeout", type=int)
+    p.add_argument("--compact", action="store_true",
+                   help="print the result as one single-line JSON object "
+                        "(default is indented)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     pa = sub.add_parser("ask", help="send a prompt and get a reply (JSON on stdout)")
@@ -303,6 +306,16 @@ def build_parser() -> argparse.ArgumentParser:
     pp.add_argument("--headed", action="store_true")
 
     return p
+
+
+def _render_result(result: Result, compact: bool) -> str:
+    """Serialize a Result to the one JSON object printed on stdout.
+
+    ``compact`` collapses it to a single line (handy for piping or teeing
+    into a log file); the default keeps the indented, human-readable form.
+    """
+    indent = None if compact else 2
+    return json.dumps(result.to_dict(), ensure_ascii=False, indent=indent)
 
 
 def main(argv=None) -> int:
@@ -348,7 +361,7 @@ def main(argv=None) -> int:
         result.error = f"unexpected error: {exc}"
         exit_code = EXIT_CLIENT
 
-    sys.stdout.write(json.dumps(result.to_dict(), ensure_ascii=False, indent=2) + "\n")
+    sys.stdout.write(_render_result(result, args.compact) + "\n")
     return exit_code
 
 

@@ -75,7 +75,7 @@ browser for that single call and exits. `--serve` forces the IPC path, and
 ## Commands
 
 Global flags (any subcommand): `--base-url URL`, `--state-file PATH`,
-`--timeout MS`.
+`--timeout MS`, `--compact`.
 
 | command | what it does | flags |
 |---------|--------------|-------|
@@ -89,6 +89,10 @@ Global flags (any subcommand): `--base-url URL`, `--state-file PATH`,
 
 Every run prints **one JSON object to stdout**; all logs and warnings go to
 stderr so the JSON stays parseable.
+
+By default the object is indented for reading. Pass `--compact` to print it
+as a single line, which is friendlier when piping or teeing a run into a
+log file.
 
 ```json
 {

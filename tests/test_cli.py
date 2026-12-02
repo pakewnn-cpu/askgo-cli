@@ -7,7 +7,13 @@ from contextlib import redirect_stdout
 from unittest import mock
 
 from askgo import __version__
-from askgo.cli import _port_from_url, _serve_reachable, build_parser, main
+from askgo.cli import (
+    _port_from_url,
+    _render_result,
+    _serve_reachable,
+    build_parser,
+    main,
+)
 from askgo.config import Config
 
 
@@ -39,6 +45,10 @@ class TestParser(unittest.TestCase):
         self.assertEqual(args.base_url, "https://example.com/")
         self.assertEqual(args.timeout, 5000)
 
+    def test_compact_flag(self):
+        self.assertTrue(build_parser().parse_args(["--compact", "ask", "hi"]).compact)
+        self.assertFalse(build_parser().parse_args(["ask", "hi"]).compact)
+
 
 class TestPortFromUrl(unittest.TestCase):
     def test_default_port(self):
@@ -58,6 +68,23 @@ class TestVersion(unittest.TestCase):
         payload = json.loads(buf.getvalue())  # must be one parseable JSON object
         self.assertTrue(payload["ok"])
         self.assertEqual(payload["version"], __version__)
+
+
+class TestCompactOutput(unittest.TestCase):
+    """--compact collapses the result to one line; the default stays indented."""
+
+    def test_compact_is_single_line(self):
+        from askgo.errors import Result
+        r = Result(ok=True, model="gpt-x", reply="hi", media=["http://x/a.png"])
+        line = _render_result(r, compact=True)
+        self.assertNotIn("\n", line)
+        self.assertEqual(json.loads(line)["reply"], "hi")
+
+    def test_default_is_indented(self):
+        from askgo.errors import Result
+        out = _render_result(Result(ok=True, reply="hi"), compact=False)
+        self.assertIn("\n", out)
+        self.assertEqual(json.loads(out)["reply"], "hi")
 
 
 class _Ctx:
