@@ -2,8 +2,10 @@
     serve-reachability probe."""
 import io
 import json
+import tempfile
 import unittest
 from contextlib import redirect_stdout
+from pathlib import Path
 from unittest import mock
 
 from askgo import __version__
@@ -12,6 +14,7 @@ from askgo.cli import (
     _render_result,
     _serve_reachable,
     build_parser,
+    cmd_stop,
     main,
 )
 from askgo.config import Config
@@ -128,6 +131,51 @@ class TestServeReachable(unittest.TestCase):
         with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen), mock.patch("askgo.cli.time.sleep", return_value=None):
             self.assertFalse(_serve_reachable(cfg, attempts=3, delay_s=0.5))
         self.assertEqual(calls["n"], 3)
+
+
+class TestStop(unittest.TestCase):
+    """`stop` is idempotent: a missing or stale pidfile is not a failure."""
+
+    def test_no_pidfile_is_ok(self):
+        cfg = Config()
+        with mock.patch("askgo.cli.PID_FILE", Path("/definitely/missing/serve.pid")):
+            result = cmd_stop(cfg, None)
+        self.assertTrue(result.ok)
+        self.assertIsNone(result.error)
+
+    def test_stale_pidfile_is_cleared(self):
+        """A dead pid (killed/crashed/reboot) is 'already stopped', not an error."""
+        cfg = Config()
+        with tempfile.TemporaryDirectory() as d:
+            pidfile = Path(d) / "serve.pid"
+            pidfile.write_text("4242", encoding="utf-8")
+            with mock.patch("askgo.cli.PID_FILE", pidfile), \
+                 mock.patch("askgo.cli.os.kill", side_effect=ProcessLookupError()):
+                result = cmd_stop(cfg, None)
+            self.assertTrue(result.ok)
+            self.assertIsNone(result.error)
+            self.assertFalse(pidfile.exists())
+
+    def test_malformed_pidfile_is_cleared(self):
+        cfg = Config()
+        with tempfile.TemporaryDirectory() as d:
+            pidfile = Path(d) / "serve.pid"
+            pidfile.write_text("not-a-pid", encoding="utf-8")
+            with mock.patch("askgo.cli.PID_FILE", pidfile):
+                result = cmd_stop(cfg, None)
+            self.assertTrue(result.ok)
+            self.assertFalse(pidfile.exists())
+
+    def test_live_process_stopped_and_cleared(self):
+        cfg = Config()
+        with tempfile.TemporaryDirectory() as d:
+            pidfile = Path(d) / "serve.pid"
+            pidfile.write_text("4242", encoding="utf-8")
+            with mock.patch("askgo.cli.PID_FILE", pidfile), \
+                 mock.patch("askgo.cli.os.kill", return_value=None):
+                result = cmd_stop(cfg, None)
+            self.assertTrue(result.ok)
+            self.assertFalse(pidfile.exists())
 
 
 if __name__ == "__main__":

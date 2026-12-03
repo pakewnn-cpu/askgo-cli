@@ -171,19 +171,35 @@ def cmd_serve(cfg: Config, args) -> Result:
 
 
 def cmd_stop(cfg: Config, args) -> Result:
+    """Stop a running `serve`, idempotently.
+
+    A serve that was killed, crashed, or lost to a reboot leaves its pidfile
+    behind. `stop` must be safe to run again: a stale or unparseable pidfile is
+    junk to clear, not a failure, so we clean it up and report success instead
+    of erroring out on the "no such process" case.
+    """
     result = Result()
-    if PID_FILE.exists():
-        try:
-            pid = int(PID_FILE.read_text().strip())
-            os.kill(pid, signal.SIGTERM)
-            _log(f"stopped serve pid {pid}")
-        except (ValueError, ProcessLookupError, PermissionError) as exc:
-            result.ok = False
-            result.error = f"could not stop serve: {exc}"
-            return result
-        PID_FILE.unlink()
-    else:
+    if not PID_FILE.exists():
         _log("no serve pidfile; nothing to stop.")
+        result.ok = True
+        return result
+    try:
+        pid = int(PID_FILE.read_text().strip())
+    except ValueError:
+        _log(f"stale pidfile at {PID_FILE} (no valid pid); removed it.")
+        PID_FILE.unlink()
+        result.ok = True
+        return result
+    try:
+        os.kill(pid, signal.SIGTERM)
+        _log(f"stopped serve pid {pid}")
+    except ProcessLookupError:
+        _log(f"no serve process {pid} running; cleared the stale pidfile.")
+    except (PermissionError, OSError) as exc:
+        result.ok = False
+        result.error = f"could not stop serve: {exc}"
+        return result
+    PID_FILE.unlink()
     result.ok = True
     return result
 

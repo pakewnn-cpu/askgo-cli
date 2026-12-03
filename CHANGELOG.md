@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Made `stop` idempotent: a stale pidfile (left behind when a `serve` was
+  killed, crashed, or lost to a reboot) used to make `stop` fail with
+  "could not stop serve: [Errno 3] No such process". It now clears the stale
+  pidfile and reports success, so `stop` is safe to run again. Covered by new
+  tests in `tests/test_cli.py`.
 - Added a `--compact` global flag that prints the result as a single-line JSON
   object instead of the default indented form, which is friendlier when piping
   or teeing a run into a log file. The output stays one parseable JSON object

@@ -82,7 +82,7 @@ Global flags (any subcommand): `--base-url URL`, `--state-file PATH`,
 | `ask "prompt"` | send a prompt, print the reply as JSON | `--model`, `--no-save-media`, `--new-session`, `--serve`, `--headed` |
 | `login` | interactive first-time login, saves the session | — |
 | `serve` | start a long-lived browser for multi-turn `ask` | `--serve-timeout N` (auto-stop after N s, 0 = until Ctrl-C) |
-| `stop` | stop a running `serve` | — |
+| `stop` | stop a running `serve`; idempotent — a stale pidfile is just cleared | — |
 | `probe` | dump candidate selectors to `debug/` for tuning | `--headed` |
 
 ## Output
