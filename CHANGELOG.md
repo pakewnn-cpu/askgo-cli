@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Added `tests/test_media.py`, a browser-free suite for the media-extraction module, which had no coverage. It uses tiny fakes for the Playwright page/context (the same pattern as `tests/test_ipc.py`) to lock in how a URL's extension decides the media kind -- query strings stripped, matching case-insensitive, unknown extensions defaulting to `image` -- and the module's headline contract that a single failed download is recorded with `ok=false` and a reason instead of blocking the rest. It also covers the `data:`-URL skip, the `--no-save-media` path, and the fall-back to the whole page when the reply carries no media.
+
 - Made `stop` idempotent: a stale pidfile (left behind when a `serve` was
   killed, crashed, or lost to a reboot) used to make `stop` fail with
   "could not stop serve: [Errno 3] No such process". It now clears the stale
