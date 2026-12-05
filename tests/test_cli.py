@@ -14,6 +14,7 @@ from askgo.cli import (
     _render_result,
     _serve_reachable,
     build_parser,
+    cmd_probe,
     cmd_stop,
     main,
 )
@@ -176,6 +177,61 @@ class TestStop(unittest.TestCase):
                 result = cmd_stop(cfg, None)
             self.assertTrue(result.ok)
             self.assertFalse(pidfile.exists())
+
+
+class TestProbeHeaded(unittest.TestCase):
+    """`probe --headed` must actually run the browser visibly.
+
+    The flag is parsed for `probe` just like `ask`, but `cmd_probe` used to
+    ignore it, so `askgo probe --headed` stayed headless. The fake Session
+    records the `cfg.headless` value seen when the ephemeral browser is
+    launched, which is the moment the headless decision is made.
+    """
+
+    def _run_probe(self, headed: bool, cfg: Config):
+        captured: dict = {}
+
+        class _FakePage:
+            def evaluate(self, script, *args, **kwargs):
+                return {}
+
+        class _FakeSession:
+            def __init__(self, cfg):
+                self.cfg = cfg
+                self.page = _FakePage()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def connect_ephemeral(self):
+                captured["headless"] = self.cfg.headless
+
+            def open_site(self):
+                pass
+
+        args = mock.Mock()
+        args.headed = headed
+        with mock.patch("askgo.cli.Session", _FakeSession), \
+             tempfile.TemporaryDirectory() as d:
+            cfg.debug_dir = Path(d)
+            result = cmd_probe(cfg, args)
+        return result, captured
+
+    def test_probe_headed_forces_visible_browser(self):
+        cfg = Config()
+        self.assertTrue(cfg.headless)  # default is headless
+        result, captured = self._run_probe(True, cfg)
+        self.assertTrue(result.ok)
+        self.assertFalse(captured.get("headless"))
+
+    def test_probe_default_stays_headless(self):
+        cfg = Config()
+        result, captured = self._run_probe(False, cfg)
+        self.assertTrue(result.ok)
+        self.assertTrue(captured.get("headless"))
 
 
 if __name__ == "__main__":

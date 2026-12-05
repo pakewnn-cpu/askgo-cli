@@ -207,6 +207,8 @@ def cmd_stop(cfg: Config, args) -> Result:
 def cmd_probe(cfg: Config, args) -> Result:
     """Dump candidate selectors to help fill in selectors.py."""
     result = Result()
+    if args.headed:
+        cfg.headless = False  # --headed forces a visible browser
     with Session(cfg) as s:
         s.connect_ephemeral()
         s.open_site()

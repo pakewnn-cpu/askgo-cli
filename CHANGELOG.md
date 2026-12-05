@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Fixed `probe --headed`: the flag was parsed but ignored, so `askgo probe --headed` still ran the browser headless. `cmd_probe` now forces a visible browser like `ask --headed` does, which is what you want while tuning selectors. Covered by two new browser-free tests in `tests/test_cli.py`.
+
 - Added `tests/test_media.py`, a browser-free suite for the media-extraction module, which had no coverage. It uses tiny fakes for the Playwright page/context (the same pattern as `tests/test_ipc.py`) to lock in how a URL's extension decides the media kind -- query strings stripped, matching case-insensitive, unknown extensions defaulting to `image` -- and the module's headline contract that a single failed download is recorded with `ok=false` and a reason instead of blocking the rest. It also covers the `data:`-URL skip, the `--no-save-media` path, and the fall-back to the whole page when the reply carries no media.
 
 - Made `stop` idempotent: a stale pidfile (left behind when a `serve` was
