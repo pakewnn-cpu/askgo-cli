@@ -204,6 +204,41 @@ def cmd_stop(cfg: Config, args) -> Result:
     return result
 
 
+def cmd_status(cfg: Config, args) -> Result:
+    """Report whether a `serve` browser is running, without launching one.
+
+    It reads the pidfile, checks the pid is still alive, and does a single
+    quick probe of the CDP endpoint, then prints the usual JSON object. Because
+    it never opens a browser it is safe to run any time -- handy in a shell
+    script or cron job that wants to know whether the multi-turn browser is up
+    before it dispatches an `ask`.
+    """
+    result = Result()
+    pid: int | None = None
+    if PID_FILE.exists():
+        try:
+            pid = int(PID_FILE.read_text().strip())
+        except ValueError:
+            pid = None
+    # os.kill(pid, 0) is a liveness check, but pid 0 would target the whole
+    # process group, so guard against it and treat it as "not alive".
+    pid_alive = False
+    if pid is not None and pid > 0:
+        try:
+            os.kill(pid, 0)
+            pid_alive = True
+        except OSError:
+            pid_alive = False
+    result.ok = True
+    result.debug = {
+        "pidfile": str(PID_FILE),
+        "pid": pid,
+        "pid_alive": pid_alive,
+        "cdp_reachable": _serve_reachable(cfg, attempts=1),
+    }
+    return result
+
+
 def cmd_probe(cfg: Config, args) -> Result:
     """Dump candidate selectors to help fill in selectors.py."""
     result = Result()
@@ -320,6 +355,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("stop", help="stop a running serve")
 
+    sub.add_parser("status", help="report whether a serve is running; no browser")
+
     pp = sub.add_parser("probe", help="dump candidate selectors to debug/")
     pp.add_argument("--headed", action="store_true")
 
@@ -361,6 +398,9 @@ def main(argv=None) -> int:
             exit_code = EXIT_OK if result.ok else EXIT_CLIENT
         elif args.cmd == "stop":
             result = cmd_stop(cfg, args)
+            exit_code = EXIT_OK if result.ok else EXIT_CLIENT
+        elif args.cmd == "status":
+            result = cmd_status(cfg, args)
             exit_code = EXIT_OK if result.ok else EXIT_CLIENT
         elif args.cmd == "probe":
             result = cmd_probe(cfg, args)

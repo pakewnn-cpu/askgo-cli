@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Added a `status` subcommand that reports whether a `serve` browser is running without launching one: it reads the pidfile, checks the pid is still alive, and does a single quick probe of the CDP endpoint, then prints the usual JSON object (the details ride along in `debug`). It is handy in a shell script or cron job that wants to know whether the multi-turn browser is up before it dispatches an `ask`. Covered by three new browser-free tests in `tests/test_cli.py`.
+
 - Fixed `probe --headed`: the flag was parsed but ignored, so `askgo probe --headed` still ran the browser headless. `cmd_probe` now forces a visible browser like `ask --headed` does, which is what you want while tuning selectors. Covered by two new browser-free tests in `tests/test_cli.py`.
 
 - Added `tests/test_media.py`, a browser-free suite for the media-extraction module, which had no coverage. It uses tiny fakes for the Playwright page/context (the same pattern as `tests/test_ipc.py`) to lock in how a URL's extension decides the media kind -- query strings stripped, matching case-insensitive, unknown extensions defaulting to `image` -- and the module's headline contract that a single failed download is recorded with `ok=false` and a reason instead of blocking the rest. It also covers the `data:`-URL skip, the `--no-save-media` path, and the fall-back to the whole page when the reply carries no media.

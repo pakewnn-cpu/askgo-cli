@@ -2,6 +2,7 @@
     serve-reachability probe."""
 import io
 import json
+import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -15,6 +16,7 @@ from askgo.cli import (
     _serve_reachable,
     build_parser,
     cmd_probe,
+    cmd_status,
     cmd_stop,
     main,
 )
@@ -177,6 +179,46 @@ class TestStop(unittest.TestCase):
                 result = cmd_stop(cfg, None)
             self.assertTrue(result.ok)
             self.assertFalse(pidfile.exists())
+
+
+class TestStatus(unittest.TestCase):
+    """`status` reports serve health without launching a browser."""
+
+    def test_no_pidfile(self):
+        cfg = Config()
+        with mock.patch("askgo.cli.PID_FILE", Path("/definitely/missing/serve.pid")), \
+             mock.patch("askgo.cli._serve_reachable", return_value=False):
+            result = cmd_status(cfg, None)
+        self.assertTrue(result.ok)
+        self.assertIsNone(result.error)
+        self.assertIsNone(result.debug["pid"])
+        self.assertFalse(result.debug["pid_alive"])
+        self.assertFalse(result.debug["cdp_reachable"])
+
+    def test_live_pid_is_reported(self):
+        cfg = Config()
+        with tempfile.TemporaryDirectory() as d:
+            pidfile = Path(d) / "serve.pid"
+            pidfile.write_text(str(os.getpid()), encoding="utf-8")
+            with mock.patch("askgo.cli.PID_FILE", pidfile), \
+                 mock.patch("askgo.cli._serve_reachable", return_value=True):
+                result = cmd_status(cfg, None)
+        self.assertTrue(result.ok)
+        self.assertEqual(result.debug["pid"], os.getpid())
+        self.assertTrue(result.debug["pid_alive"])
+        self.assertTrue(result.debug["cdp_reachable"])
+
+    def test_stale_pidfile_is_not_a_failure(self):
+        cfg = Config()
+        with tempfile.TemporaryDirectory() as d:
+            pidfile = Path(d) / "serve.pid"
+            pidfile.write_text("not-a-pid", encoding="utf-8")
+            with mock.patch("askgo.cli.PID_FILE", pidfile), \
+                 mock.patch("askgo.cli._serve_reachable", return_value=False):
+                result = cmd_status(cfg, None)
+        self.assertTrue(result.ok)
+        self.assertIsNone(result.debug["pid"])
+        self.assertFalse(result.debug["pid_alive"])
 
 
 class TestProbeHeaded(unittest.TestCase):
