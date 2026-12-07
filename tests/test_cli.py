@@ -55,6 +55,11 @@ class TestParser(unittest.TestCase):
         self.assertTrue(build_parser().parse_args(["--compact", "ask", "hi"]).compact)
         self.assertFalse(build_parser().parse_args(["ask", "hi"]).compact)
 
+    def test_json_alias_sets_compact(self):
+        # --json is an alias for --compact: both collapse to one line
+        self.assertTrue(build_parser().parse_args(["--json", "ask", "hi"]).compact)
+        self.assertFalse(build_parser().parse_args(["ask", "hi"]).compact)
+
 
 class TestPortFromUrl(unittest.TestCase):
     def test_default_port(self):

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Added `--json` as an alias for the `--compact` flag, so a run can be
+  collapsed to a single-line JSON object with either spelling. The output
+  stays one parseable JSON object either way; the alias is handy when piping
+  into `jq` (e.g. `askgo ask "..." --json | jq -r .reply`). Covered by a new
+  parser test in `tests/test_cli.py`.
+
 - Added a `status` subcommand that reports whether a `serve` browser is running without launching one: it reads the pidfile, checks the pid is still alive, and does a single quick probe of the CDP endpoint, then prints the usual JSON object (the details ride along in `debug`). It is handy in a shell script or cron job that wants to know whether the multi-turn browser is up before it dispatches an `ask`. Covered by three new browser-free tests in `tests/test_cli.py`.
 
 - Fixed `probe --headed`: the flag was parsed but ignored, so `askgo probe --headed` still ran the browser headless. `cmd_probe` now forces a visible browser like `ask --headed` does, which is what you want while tuning selectors. Covered by two new browser-free tests in `tests/test_cli.py`.

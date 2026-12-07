@@ -335,9 +335,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--base-url", dest="base_url")
     p.add_argument("--state-file", dest="state_file")
     p.add_argument("--timeout", dest="timeout", type=int)
-    p.add_argument("--compact", action="store_true",
+    p.add_argument("--compact", "--json", action="store_true",
                    help="print the result as one single-line JSON object "
-                        "(default is indented)")
+                        "instead of the default indented form "
+                        "(handy for piping to jq)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     pa = sub.add_parser("ask", help="send a prompt and get a reply (JSON on stdout)")
