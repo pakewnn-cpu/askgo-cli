@@ -1,6 +1,7 @@
 """Command-line entry point.
 
     python -m askgo.cli ask "prompt" [--model M] [--no-save-media] [--new-session]
+    python -m askgo.cli ask            # read the prompt from stdin: echo "..." | askgo ask
     python -m askgo.cli login
     python -m askgo.cli serve
     python -m askgo.cli stop
@@ -283,10 +284,21 @@ def cmd_ask(cfg: Config, args) -> tuple[Result, int]:
     if args.headed:
         cfg.headless = False  # --headed forces a visible browser
     model = args.model or cfg.default_model
+    prompt = args.prompt
+    if prompt is None or prompt == "-":
+        # No prompt on the command line: read it from stdin so
+        # `echo "..." | askgo ask` and `askgo ask -` both work.
+        prompt = sys.stdin.read()
+    if not prompt.strip():
+        raise AskGoError(
+            "No prompt given (pass it as an argument or pipe it in via stdin).",
+            exit_code=EXIT_CLIENT,
+            step="prompt",
+        )
     if cfg.use_serve:
         _log(f"dispatching to serve at {cfg.serve_url}")
         data = ipc.send_request(
-            cfg, args.prompt, model, cfg.new_session, cfg.save_media, timeout_s=360.0
+            cfg, prompt, model, cfg.new_session, cfg.save_media, timeout_s=360.0
         )
         result = Result(
             ok=data.get("ok", False),
@@ -307,7 +319,7 @@ def cmd_ask(cfg: Config, args) -> tuple[Result, int]:
         if cfg.new_session:
             client.start_new_conversation()
         chosen = client.select_model(model)
-        client.send(args.prompt)
+        client.send(prompt)
         text = client.wait_for_reply()
         media = client.extract_media(save=cfg.save_media)
         if not text and not media:
@@ -342,7 +354,11 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     pa = sub.add_parser("ask", help="send a prompt and get a reply (JSON on stdout)")
-    pa.add_argument("prompt", help="the prompt text")
+    pa.add_argument(
+        "prompt",
+        nargs="?",
+        help="the prompt text; omit it (or pass -) to read it from stdin",
+    )
     pa.add_argument("--model", default="")
     pa.add_argument("--no-save-media", action="store_true", help="return media links only")
     pa.add_argument("--new-session", action="store_true", help="start a fresh conversation")

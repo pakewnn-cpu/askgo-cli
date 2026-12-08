@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Added the ability to read the `ask` prompt from stdin: omit the prompt
+  (or pass `-`) and `askgo ask` reads it from the pipe, so
+  `echo "..." | askgo ask` and `askgo ask -` both work. An empty prompt is
+  reported as a clear error instead of being sent to the browser. Covered by a
+  new parser test and a browser-free `TestAskStdin` suite in `tests/test_cli.py`.
+
 - Added `--json` as an alias for the `--compact` flag, so a run can be
   collapsed to a single-line JSON object with either spelling. The output
   stays one parseable JSON object either way; the alias is handy when piping

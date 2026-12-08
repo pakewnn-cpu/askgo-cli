@@ -55,6 +55,10 @@ A visible browser opens; log in by hand. The session is saved to
 # one-shot: fresh headless browser, uses the saved login state
 python -m askgo.cli ask "explain closures" --model <model-name>
 
+# read the prompt from stdin instead of the command line
+echo "explain closures" | python -m askgo.cli ask
+cat error.log | python -m askgo.cli ask -   # `-` means "take the prompt from stdin"
+
 # media only, don't download the files
 python -m askgo.cli ask "draw a cat" --no-save-media
 
@@ -81,7 +85,7 @@ Global flags (any subcommand): `--base-url URL`, `--state-file PATH`,
 
 | command | what it does | flags |
 |---------|--------------|-------|
-| `ask "prompt"` | send a prompt, print the reply as JSON | `--model`, `--no-save-media`, `--new-session`, `--serve`, `--headed` |
+| `ask "prompt"` | send a prompt, print the reply as JSON; omit the prompt (or pass `-`) to read it from stdin | `--model`, `--no-save-media`, `--new-session`, `--serve`, `--headed` |
 | `login` | interactive first-time login, saves the session | — |
 | `serve` | start a long-lived browser for multi-turn `ask` | `--serve-timeout N` (auto-stop after N s, 0 = until Ctrl-C) |
 | `stop` | stop a running `serve`; idempotent — a stale pidfile is just cleared | — |

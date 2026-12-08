@@ -15,12 +15,14 @@ from askgo.cli import (
     _render_result,
     _serve_reachable,
     build_parser,
+    cmd_ask,
     cmd_probe,
     cmd_status,
     cmd_stop,
     main,
 )
 from askgo.config import Config
+from askgo.errors import EXIT_CLIENT, AskGoError
 
 
 class TestParser(unittest.TestCase):
@@ -59,6 +61,12 @@ class TestParser(unittest.TestCase):
         # --json is an alias for --compact: both collapse to one line
         self.assertTrue(build_parser().parse_args(["--json", "ask", "hi"]).compact)
         self.assertFalse(build_parser().parse_args(["ask", "hi"]).compact)
+
+    def test_ask_prompt_optional(self):
+        # `ask` with no positional leaves prompt unset so it can come from stdin
+        args = build_parser().parse_args(["ask"])
+        self.assertEqual(args.cmd, "ask")
+        self.assertIsNone(args.prompt)
 
 
 class TestPortFromUrl(unittest.TestCase):
@@ -279,6 +287,57 @@ class TestProbeHeaded(unittest.TestCase):
         result, captured = self._run_probe(False, cfg)
         self.assertTrue(result.ok)
         self.assertTrue(captured.get("headless"))
+
+
+class TestAskStdin(unittest.TestCase):
+    """`ask` reads the prompt from stdin when it is omitted or given as `-`.
+
+    This makes `echo "..." | askgo ask` and `askgo ask -` work. The tests take
+    the serve path (no browser) by faking `ipc.send_request` and capturing the
+    prompt it is handed.
+    """
+
+    def _run_ask(self, argv, stdin_text, model="m"):
+        captured = {}
+
+        def fake_send_request(cfg, prompt, *args, **kwargs):
+            captured["prompt"] = prompt
+            return {"ok": True, "model": model, "reply": "ok", "media": [],
+                    "exit_code": 0}
+
+        args = build_parser().parse_args(argv)
+        with mock.patch("askgo.cli.sys.stdin", io.StringIO(stdin_text)), \
+             mock.patch("askgo.cli._serve_reachable", return_value=True), \
+             mock.patch("askgo.cli.ipc.send_request", side_effect=fake_send_request):
+            result, exit_code = cmd_ask(Config(), args)
+        return result, exit_code, captured
+
+    def test_omitted_prompt_reads_stdin(self):
+        result, exit_code, captured = self._run_ask(["ask"], "hello from stdin")
+        self.assertTrue(result.ok)
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(captured["prompt"], "hello from stdin")
+
+    def test_dash_reads_stdin(self):
+        result, exit_code, captured = self._run_ask(["ask", "-"], "via dash")
+        self.assertTrue(result.ok)
+        self.assertEqual(captured["prompt"], "via dash")
+
+    def test_explicit_prompt_ignores_stdin(self):
+        # A prompt on the command line wins; stdin is never read.
+        result, exit_code, captured = self._run_ask(["ask", "the arg"], "ignored")
+        self.assertTrue(result.ok)
+        self.assertEqual(captured["prompt"], "the arg")
+
+    def test_empty_prompt_raises(self):
+        args = build_parser().parse_args(["ask"])
+        with mock.patch("askgo.cli.sys.stdin", io.StringIO("   \n")), \
+             mock.patch("askgo.cli._serve_reachable", return_value=True), \
+             mock.patch("askgo.cli.ipc.send_request") as send:
+            with self.assertRaises(AskGoError) as ctx:
+                cmd_ask(Config(), args)
+        self.assertEqual(ctx.exception.exit_code, EXIT_CLIENT)
+        send.assert_not_called()
 
 
 if __name__ == "__main__":
