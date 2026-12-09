@@ -68,6 +68,7 @@ python -m askgo.cli ask "what was my last question?"   # continues the chat
 python -m askgo.cli ask "and now..." --new-session      # start a fresh chat
 python -m askgo.cli stop               # stop the serve browser
 python -m askgo.cli status             # is the serve browser running?
+python -m askgo.cli auth             # is a saved login session present? (no browser)
 python -m askgo.cli --version          # print the version as JSON, like every run
 python -m askgo.cli ask "list 3 fruits" --json | jq -r .reply   # single-line JSON into jq
 ```
@@ -90,6 +91,7 @@ Global flags (any subcommand): `--base-url URL`, `--state-file PATH`,
 | `serve` | start a long-lived browser for multi-turn `ask` | `--serve-timeout N` (auto-stop after N s, 0 = until Ctrl-C) |
 | `stop` | stop a running `serve`; idempotent — a stale pidfile is just cleared | — |
 | `status` | report whether a `serve` is running (pidfile + CDP probe); no browser | — |
+| `auth` | report whether a saved login session exists; no browser | — |
 | `probe` | dump candidate selectors to `debug/` for tuning | `--headed` |
 
 ## Output

@@ -240,6 +240,54 @@ def cmd_status(cfg: Config, args) -> Result:
     return result
 
 
+def cmd_auth(cfg: Config, args) -> Result:
+    """Report whether a saved login session exists, without a browser.
+
+    Like `status`, this never opens a browser, so it is safe to run any time --
+    handy in a shell script or cron job that wants to know whether a session is
+    on hand before it dispatches an `ask`. It mirrors `login`'s verification: a
+    real JWT in the auth-state file (a token longer than 50 chars) counts as
+    logged in, and otherwise a non-trivial Playwright storage_state file does.
+    The result is always a report, so `ok` stays true; the details ride along in
+    `debug`.
+    """
+    result = Result()
+    auth_path = cfg.auth_state_file
+    state_path = cfg.state_file
+
+    auth_state_exists = auth_path.exists()
+    token_len = 0
+    token_present = False
+    if auth_state_exists:
+        try:
+            saved = json.loads(auth_path.read_text(encoding="utf-8"))
+            if isinstance(saved, dict):
+                token = saved.get("token", "")
+                if token:
+                    token_present = True
+                    token_len = len(token)
+        except (json.JSONDecodeError, OSError):
+            pass
+
+    try:
+        state_bytes = state_path.stat().st_size if state_path.exists() else 0
+    except OSError:
+        state_bytes = 0
+
+    logged_in = token_len > 50 or state_bytes >= 100
+    result.ok = True
+    result.debug = {
+        "logged_in": logged_in,
+        "auth_state_file": str(auth_path),
+        "auth_state_exists": auth_state_exists,
+        "token_present": token_present,
+        "token_len": token_len,
+        "state_file": str(state_path),
+        "state_file_bytes": state_bytes,
+    }
+    return result
+
+
 def cmd_probe(cfg: Config, args) -> Result:
     """Dump candidate selectors to help fill in selectors.py."""
     result = Result()
@@ -374,6 +422,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("status", help="report whether a serve is running; no browser")
 
+    sub.add_parser("auth", help="report whether a saved login session exists; no browser")
+
     pp = sub.add_parser("probe", help="dump candidate selectors to debug/")
     pp.add_argument("--headed", action="store_true")
 
@@ -418,6 +468,9 @@ def main(argv=None) -> int:
             exit_code = EXIT_OK if result.ok else EXIT_CLIENT
         elif args.cmd == "status":
             result = cmd_status(cfg, args)
+            exit_code = EXIT_OK if result.ok else EXIT_CLIENT
+        elif args.cmd == "auth":
+            result = cmd_auth(cfg, args)
             exit_code = EXIT_OK if result.ok else EXIT_CLIENT
         elif args.cmd == "probe":
             result = cmd_probe(cfg, args)

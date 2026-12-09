@@ -16,6 +16,7 @@ from askgo.cli import (
     _serve_reachable,
     build_parser,
     cmd_ask,
+    cmd_auth,
     cmd_probe,
     cmd_status,
     cmd_stop,
@@ -232,6 +233,89 @@ class TestStatus(unittest.TestCase):
         self.assertTrue(result.ok)
         self.assertIsNone(result.debug["pid"])
         self.assertFalse(result.debug["pid_alive"])
+
+
+class TestAuth(unittest.TestCase):
+    """`auth` reports whether a saved login session exists, without a browser."""
+
+    def _run(self, auth_path, state_path):
+        cfg = Config()
+        cfg.auth_state_file = auth_path
+        cfg.state_file = state_path
+        with mock.patch("askgo.cli.Session") as session_cls:
+            result = cmd_auth(cfg, None)
+        session_cls.assert_not_called()  # no browser is launched
+        return result
+
+    def test_no_state_is_not_logged_in(self):
+        with tempfile.TemporaryDirectory() as d:
+            auth_path = Path(d) / "auth_state.json"
+            state_path = Path(d) / "storage_state.json"
+            result = self._run(auth_path, state_path)
+        self.assertTrue(result.ok)
+        self.assertFalse(result.debug["logged_in"])
+        self.assertFalse(result.debug["auth_state_exists"])
+        self.assertFalse(result.debug["token_present"])
+        self.assertEqual(result.debug["token_len"], 0)
+        self.assertEqual(result.debug["state_file_bytes"], 0)
+
+    def test_valid_token_is_logged_in(self):
+        with tempfile.TemporaryDirectory() as d:
+            auth_path = Path(d) / "auth_state.json"
+            auth_path.write_text(json.dumps({"token": "x" * 60}), encoding="utf-8")
+            state_path = Path(d) / "storage_state.json"
+            result = self._run(auth_path, state_path)
+        self.assertTrue(result.ok)
+        self.assertTrue(result.debug["logged_in"])
+        self.assertTrue(result.debug["auth_state_exists"])
+        self.assertTrue(result.debug["token_present"])
+        self.assertEqual(result.debug["token_len"], 60)
+
+    def test_short_token_is_not_enough(self):
+        with tempfile.TemporaryDirectory() as d:
+            auth_path = Path(d) / "auth_state.json"
+            auth_path.write_text(json.dumps({"token": "short"}), encoding="utf-8")
+            state_path = Path(d) / "storage_state.json"
+            result = self._run(auth_path, state_path)
+        self.assertTrue(result.ok)
+        self.assertFalse(result.debug["logged_in"])
+        self.assertTrue(result.debug["token_present"])
+        self.assertEqual(result.debug["token_len"], 5)
+
+    def test_big_storage_state_is_logged_in(self):
+        with tempfile.TemporaryDirectory() as d:
+            auth_path = Path(d) / "auth_state.json"
+            state_path = Path(d) / "storage_state.json"
+            state_path.write_text("x" * 200, encoding="utf-8")
+            result = self._run(auth_path, state_path)
+        self.assertTrue(result.ok)
+        self.assertTrue(result.debug["logged_in"])
+        self.assertFalse(result.debug["auth_state_exists"])
+        self.assertEqual(result.debug["state_file_bytes"], 200)
+
+    def test_malformed_auth_file_does_not_crash(self):
+        with tempfile.TemporaryDirectory() as d:
+            auth_path = Path(d) / "auth_state.json"
+            auth_path.write_text("{not valid json", encoding="utf-8")
+            state_path = Path(d) / "storage_state.json"
+            result = self._run(auth_path, state_path)
+        self.assertTrue(result.ok)
+        self.assertFalse(result.debug["logged_in"])
+        self.assertFalse(result.debug["token_present"])
+
+    def test_auth_is_browser_free(self):
+        # Even with a valid session on disk, the check is purely file-based.
+        with tempfile.TemporaryDirectory() as d:
+            auth_path = Path(d) / "auth_state.json"
+            auth_path.write_text(json.dumps({"token": "x" * 60}), encoding="utf-8")
+            state_path = Path(d) / "storage_state.json"
+            cfg = Config()
+            cfg.auth_state_file = auth_path
+            cfg.state_file = state_path
+            with mock.patch("askgo.cli.Session") as session_cls:
+                result = cmd_auth(cfg, None)
+            session_cls.assert_not_called()
+            self.assertTrue(result.debug["logged_in"])
 
 
 class TestProbeHeaded(unittest.TestCase):

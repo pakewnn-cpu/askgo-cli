@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Added an `auth` subcommand that reports whether a saved login session exists
+  without launching a browser: it mirrors `login`'s check -- a JWT token in the
+  auth-state file (longer than 50 chars) or a non-trivial Playwright
+  storage_state file -- and prints the usual JSON object with the details in
+  `debug`. It is handy in a shell script or cron job that wants to know whether
+  a session is on hand before it dispatches an `ask`. Covered by a new
+  browser-free `TestAuth` suite in `tests/test_cli.py`.
+
 - Added the ability to read the `ask` prompt from stdin: omit the prompt
   (or pass `-`) and `askgo ask` reads it from the pipe, so
   `echo "..." | askgo ask` and `askgo ask -` both work. An empty prompt is
