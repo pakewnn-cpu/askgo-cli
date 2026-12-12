@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-12
+
+- Added a short, honest 30-day retrospective in `docs/30-day-retrospective.md`
+  covering what was built across the two repos, where the work got stuck, and
+  what's next.
 - Added an `auth` subcommand that reports whether a saved login session exists
   without launching a browser: it mirrors `login`'s check -- a JWT token in the
   auth-state file (longer than 50 chars) or a non-trivial Playwright
