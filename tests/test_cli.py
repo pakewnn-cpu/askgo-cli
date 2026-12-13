@@ -424,5 +424,49 @@ class TestAskStdin(unittest.TestCase):
         send.assert_not_called()
 
 
+class TestOutput(unittest.TestCase):
+    """`--output` tees the result JSON to a file as well as stdout."""
+
+    def _run(self, argv, tmp):
+        cfg = Config()
+        cfg.state_file = Path(tmp) / "storage_state.json"
+        cfg.auth_state_file = Path(tmp) / "auth_state.json"
+        cfg.media_dir = Path(tmp) / "media"
+        cfg.debug_dir = Path(tmp) / "debug"
+        buf = io.StringIO()
+        with mock.patch("askgo.cli.Config.from_env", return_value=cfg), \
+             redirect_stdout(buf):
+            exit_code = main(argv)
+        return exit_code, buf.getvalue()
+
+    def test_output_flag_parsed(self):
+        args = build_parser().parse_args(["--output", "run.json", "ask", "hi"])
+        self.assertEqual(args.output, "run.json")
+        self.assertIsNone(build_parser().parse_args(["ask", "hi"]).output)
+
+    def test_output_writes_file_and_stdout(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "nested" / "run.json"
+            exit_code, stdout = self._run(["--output", str(out), "auth"], d)
+            self.assertEqual(exit_code, 0)
+            # stdout still gets the JSON (the tee keeps both)
+            self.assertEqual(json.loads(stdout)["ok"], True)
+            # the file got the same object, with the parent dir created
+            self.assertTrue(out.exists())
+            file_obj = json.loads(out.read_text())
+        self.assertEqual(file_obj["ok"], True)
+
+    def test_output_bad_path_is_best_effort(self):
+        # A path whose parent is a file can't be created; the write is
+        # best-effort, so the run still succeeds and stdout still gets JSON.
+        with tempfile.TemporaryDirectory() as d:
+            blocker = Path(d) / "blocker"
+            blocker.write_text("x", encoding="utf-8")
+            out = blocker / "run.json"
+            exit_code, stdout = self._run(["--output", str(out), "auth"], d)
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(json.loads(stdout)["ok"], True)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Added an `--output FILE` global flag that tees the result JSON to a file
+  as well as stdout, so a run can be logged without a shell redirect. The
+  parent directories are created, and a bad or unwritable path is reported
+  on stderr without failing the run, so the "always print one JSON object on
+  stdout" contract still holds. It is handy when logging a batch of runs.
+  Covered by a new `TestOutput` suite in `tests/test_cli.py`.
+
 ## [0.3.0] - 2026-12-12
 
 - Added a short, honest 30-day retrospective in `docs/30-day-retrospective.md`

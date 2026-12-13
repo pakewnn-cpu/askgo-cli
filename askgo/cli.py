@@ -399,6 +399,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help="print the result as one single-line JSON object "
                         "instead of the default indented form "
                         "(handy for piping to jq)")
+    p.add_argument("--output", dest="output", default=None,
+                   help="also write the result JSON to this file (a tee; "
+                        "stdout still gets it); parent dirs are created")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     pa = sub.add_parser("ask", help="send a prompt and get a reply (JSON on stdout)")
@@ -438,6 +441,22 @@ def _render_result(result: Result, compact: bool) -> str:
     """
     indent = None if compact else 2
     return json.dumps(result.to_dict(), ensure_ascii=False, indent=indent)
+
+
+def _write_output(path: str, rendered: str) -> None:
+    """Tee the rendered result to a file, on top of stdout.
+
+    The write is best-effort: a bad path or a read-only directory logs a
+    warning on stderr but never breaks the "always print one JSON object on
+    stdout" contract, so a failed log file can't cost you the run's result.
+    """
+    out = Path(path)
+    try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(rendered + "\n", encoding="utf-8")
+        _log(f"result written to {out}")
+    except OSError as exc:
+        _log(f"could not write result to {path}: {exc}")
 
 
 def main(argv=None) -> int:
@@ -489,7 +508,10 @@ def main(argv=None) -> int:
         result.error = f"unexpected error: {exc}"
         exit_code = EXIT_CLIENT
 
-    sys.stdout.write(_render_result(result, args.compact) + "\n")
+    rendered = _render_result(result, args.compact)
+    sys.stdout.write(rendered + "\n")
+    if args.output:
+        _write_output(args.output, rendered)
     return exit_code
 
 

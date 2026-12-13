@@ -71,6 +71,7 @@ python -m askgo.cli status             # is the serve browser running?
 python -m askgo.cli auth             # is a saved login session present? (no browser)
 python -m askgo.cli --version          # print the version as JSON, like every run
 python -m askgo.cli ask "list 3 fruits" --json | jq -r .reply   # single-line JSON into jq
+python -m askgo.cli ask "list 3 fruits" --output run.json        # also tee the JSON to a file
 ```
 
 `ask` decides for itself: if a `serve` browser is reachable on the CDP endpoint
@@ -82,7 +83,7 @@ browser for that single call and exits. `--serve` forces the IPC path, and
 ## Commands
 
 Global flags (any subcommand): `--base-url URL`, `--state-file PATH`,
-`--timeout MS`, `--compact` (alias `--json`).
+`--timeout MS`, `--compact` (alias `--json`), `--output FILE`.
 
 | command | what it does | flags |
 |---------|--------------|-------|
@@ -102,6 +103,10 @@ stderr so the JSON stays parseable.
 By default the object is indented for reading. Pass `--compact` (or its
 alias `--json`) to print it as a single line, which is friendlier when
 piping or teeing a run into a log file -- or piping straight into `jq`.
+Add `--output FILE` to write the same object to a file as well as stdout
+(a tee), which is handy when logging a batch of runs; the parent
+directories are created, and a bad or unwritable path is reported on
+stderr without failing the run.
 
 ```json
 {
