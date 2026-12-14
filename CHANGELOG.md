@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   on stderr without failing the run, so the "always print one JSON object on
   stdout" contract still holds. It is handy when logging a batch of runs.
   Covered by a new `TestOutput` suite in `tests/test_cli.py`.
+- Added a `config` subcommand that prints the resolved settings as JSON
+  without launching a browser, mirroring `status` and `auth`. It dumps every
+  setting `from_env` and the CLI overrides settled on -- the base URL, model,
+  headless flag, timeouts, the state/auth/media/debug paths, the CDP endpoint,
+  and the rest -- so env and override issues can be checked at a glance. The
+  settings ride along under `debug["settings"]`, and the four paths are
+  normalized to POSIX strings so the output is stable across platforms. Covered
+  by a new browser-free `TestConfig` suite in `tests/test_cli.py`.
 
 ## [0.3.0] - 2026-12-12
 

@@ -17,6 +17,7 @@ from askgo.cli import (
     build_parser,
     cmd_ask,
     cmd_auth,
+    cmd_config,
     cmd_probe,
     cmd_status,
     cmd_stop,
@@ -316,6 +317,55 @@ class TestAuth(unittest.TestCase):
                 result = cmd_auth(cfg, None)
             session_cls.assert_not_called()
             self.assertTrue(result.debug["logged_in"])
+
+
+class TestConfig(unittest.TestCase):
+    """`config` dumps the resolved settings as JSON, without a browser."""
+
+    EXPECTED_KEYS = {
+        "base_url", "default_model", "headless", "timeout_ms",
+        "state_file", "auth_state_file", "media_dir", "debug_dir",
+        "serve_url", "user_agent", "login_timeout_s", "new_session",
+        "save_media", "use_serve",
+    }
+
+    def _run(self, cfg):
+        with mock.patch("askgo.cli.Session") as session_cls:
+            result = cmd_config(cfg, None)
+        session_cls.assert_not_called()  # no browser is launched
+        return result
+
+    def test_parser_accepts_config(self):
+        args = build_parser().parse_args(["config"])
+        self.assertEqual(args.cmd, "config")
+
+    def test_dumps_every_setting(self):
+        result = self._run(Config())
+        self.assertTrue(result.ok)
+        self.assertEqual(set(result.debug["settings"]), self.EXPECTED_KEYS)
+
+    def test_defaults_match_config(self):
+        s = self._run(Config()).debug["settings"]
+        self.assertEqual(s["base_url"], "https://askgo.co")
+        self.assertTrue(s["headless"])
+        self.assertEqual(s["timeout_ms"], 60000)
+        self.assertEqual(s["login_timeout_s"], 600)
+        self.assertEqual(s["serve_url"], "http://127.0.0.1:9222")
+
+    def test_paths_are_posix_strings(self):
+        s = self._run(Config()).debug["settings"]
+        for key in ("state_file", "auth_state_file", "media_dir", "debug_dir"):
+            self.assertIsInstance(s[key], str)
+            self.assertNotIn("\\", s[key])
+
+    def test_config_is_browser_free(self):
+        # Even with an override, the dump never opens a browser.
+        cfg = Config()
+        cfg.base_url = "https://example.test"
+        with mock.patch("askgo.cli.Session") as session_cls:
+            result = cmd_config(cfg, None)
+        session_cls.assert_not_called()
+        self.assertEqual(result.debug["settings"]["base_url"], "https://example.test")
 
 
 class TestProbeHeaded(unittest.TestCase):

@@ -288,6 +288,41 @@ def cmd_auth(cfg: Config, args) -> Result:
     return result
 
 
+def cmd_config(cfg: Config, args) -> Result:
+    """Print the resolved settings as JSON, without a browser.
+
+    Like `status` and `auth`, this never opens a browser, so it is safe to
+    run any time. It is the debugging counterpart to those two: instead of
+    reporting one fact about a session or a serve, it dumps every setting that
+    `from_env` and the CLI overrides settled on -- base URL, model, headless,
+    timeouts, the state/media/debug paths, the CDP endpoint, and the rest.
+    The settings ride along under `debug["settings"]` so they never collide
+    with the top-level result fields, and the four paths are normalized to
+    POSIX strings so the JSON is stable across platforms.
+    """
+    result = Result()
+    result.ok = True
+    result.debug = {
+        "settings": {
+            "base_url": cfg.base_url,
+            "default_model": cfg.default_model,
+            "headless": cfg.headless,
+            "timeout_ms": cfg.timeout_ms,
+            "state_file": cfg.state_file.as_posix(),
+            "auth_state_file": cfg.auth_state_file.as_posix(),
+            "media_dir": cfg.media_dir.as_posix(),
+            "debug_dir": cfg.debug_dir.as_posix(),
+            "serve_url": cfg.serve_url,
+            "user_agent": cfg.user_agent,
+            "login_timeout_s": cfg.login_timeout_s,
+            "new_session": cfg.new_session,
+            "save_media": cfg.save_media,
+            "use_serve": cfg.use_serve,
+        }
+    }
+    return result
+
+
 def cmd_probe(cfg: Config, args) -> Result:
     """Dump candidate selectors to help fill in selectors.py."""
     result = Result()
@@ -427,6 +462,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("auth", help="report whether a saved login session exists; no browser")
 
+    sub.add_parser("config", help="print the resolved settings as JSON; no browser")
+
     pp = sub.add_parser("probe", help="dump candidate selectors to debug/")
     pp.add_argument("--headed", action="store_true")
 
@@ -490,6 +527,9 @@ def main(argv=None) -> int:
             exit_code = EXIT_OK if result.ok else EXIT_CLIENT
         elif args.cmd == "auth":
             result = cmd_auth(cfg, args)
+            exit_code = EXIT_OK if result.ok else EXIT_CLIENT
+        elif args.cmd == "config":
+            result = cmd_config(cfg, args)
             exit_code = EXIT_OK if result.ok else EXIT_CLIENT
         elif args.cmd == "probe":
             result = cmd_probe(cfg, args)
