@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Added a `--quiet` global flag that keeps stderr clean by silencing the
+  `[askgo]` log lines, so a piped run (e.g. `askgo ask "..." --quiet |
+  jq`) has nothing on stderr while the JSON result still goes to stdout.
+  The flag is checked in the single `_log` choke point, so every
+  subcommand's log line is covered. Covered by a new `TestQuiet` suite in
+  `tests/test_cli.py`.
 - Added an `--output FILE` global flag that tees the result JSON to a file
   as well as stdout, so a run can be logged without a shell redirect. The
   parent directories are created, and a bad or unwritable path is reported

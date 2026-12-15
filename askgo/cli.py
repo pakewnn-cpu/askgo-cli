@@ -30,8 +30,14 @@ from .session import Session
 
 PID_FILE = Path(".askgo/serve.pid")
 
+# When --quiet is set, _log stays silent so a piped run keeps a clean stderr.
+# main() sets it from the parsed args before dispatching a subcommand.
+_QUIET = False
+
 
 def _log(msg: str) -> None:
+    if _QUIET:
+        return
     sys.stderr.write(f"[askgo] {msg}\n")
 
 
@@ -437,6 +443,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--output", dest="output", default=None,
                    help="also write the result JSON to this file (a tee; "
                         "stdout still gets it); parent dirs are created")
+    p.add_argument("--quiet", action="store_true",
+                   help="keep stderr clean: skip the [askgo] log lines so a "
+                        "piped run has nothing on stderr (the JSON result "
+                        "still goes to stdout)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     pa = sub.add_parser("ask", help="send a prompt and get a reply (JSON on stdout)")
@@ -497,8 +507,10 @@ def _write_output(path: str, rendered: str) -> None:
 
 
 def main(argv=None) -> int:
+    global _QUIET
     parser = build_parser()
     args = parser.parse_args(argv)
+    _QUIET = args.quiet
     cfg = Config.from_env()
     if args.base_url:
         cfg.base_url = args.base_url.rstrip("/")

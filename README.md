@@ -73,6 +73,7 @@ python -m askgo.cli config           # dump the resolved settings as JSON (no br
 python -m askgo.cli --version          # print the version as JSON, like every run
 python -m askgo.cli ask "list 3 fruits" --json | jq -r .reply   # single-line JSON into jq
 python -m askgo.cli ask "list 3 fruits" --output run.json        # also tee the JSON to a file
+python -m askgo.cli ask "list 3 fruits" --quiet | jq -r .reply    # clean stderr for a pipe
 ```
 
 `ask` decides for itself: if a `serve` browser is reachable on the CDP endpoint
@@ -84,7 +85,7 @@ browser for that single call and exits. `--serve` forces the IPC path, and
 ## Commands
 
 Global flags (any subcommand): `--base-url URL`, `--state-file PATH`,
-`--timeout MS`, `--compact` (alias `--json`), `--output FILE`.
+`--timeout MS`, `--compact` (alias `--json`), `--output FILE`, `--quiet`.
 
 | command | what it does | flags |
 |---------|--------------|-------|
@@ -108,7 +109,12 @@ piping or teeing a run into a log file -- or piping straight into `jq`.
 Add `--output FILE` to write the same object to a file as well as stdout
 (a tee), which is handy when logging a batch of runs; the parent
 directories are created, and a bad or unwritable path is reported on
-stderr without failing the run.
+stderr without failing the run. Pass `--quiet` to keep stderr clean: the
+`[askgo]` log lines (a "serve running on ..." notice, a "result written
+to ..." tee notice, and the like) are skipped, so a piped run has nothing
+on stderr. The JSON result still goes to stdout, so the "one JSON object
+on stdout" contract is unchanged -- handy when you pipe a run into `jq`
+and don't want the log chatter mixed in.
 
 ```json
 {

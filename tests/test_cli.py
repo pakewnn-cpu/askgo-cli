@@ -11,6 +11,7 @@ from unittest import mock
 
 from askgo import __version__
 from askgo.cli import (
+    _log,
     _port_from_url,
     _render_result,
     _serve_reachable,
@@ -516,6 +517,60 @@ class TestOutput(unittest.TestCase):
             exit_code, stdout = self._run(["--output", str(out), "auth"], d)
         self.assertEqual(exit_code, 0)
         self.assertEqual(json.loads(stdout)["ok"], True)
+
+
+class TestQuiet(unittest.TestCase):
+    """`--quiet` silences the [askgo] log lines on stderr for a clean pipe.
+
+    The flag is checked in the single `_log` choke point, so every
+    subcommand's log line is covered. The JSON result still goes to stdout,
+    so the "one JSON object on stdout" contract is unchanged.
+    """
+
+    def test_quiet_flag_parsed(self):
+        self.assertTrue(build_parser().parse_args(["--quiet", "ask", "hi"]).quiet)
+        self.assertFalse(build_parser().parse_args(["ask", "hi"]).quiet)
+
+    def test_log_suppressed_when_quiet(self):
+        with mock.patch("askgo.cli._QUIET", True), \
+             mock.patch("sys.stderr", io.StringIO()) as err:
+            _log("should stay hidden")
+        self.assertEqual(err.getvalue(), "")
+
+    def test_log_shown_by_default(self):
+        with mock.patch("askgo.cli._QUIET", False), \
+             mock.patch("sys.stderr", io.StringIO()) as err:
+            _log("a log line")
+        self.assertIn("[askgo] a log line", err.getvalue())
+
+    def _run_stop(self, argv, tmp):
+        pidfile = Path(tmp) / "serve.pid"  # not created -> "nothing to stop"
+        cfg = Config()
+        cfg.state_file = Path(tmp) / "storage_state.json"
+        cfg.auth_state_file = Path(tmp) / "auth_state.json"
+        cfg.media_dir = Path(tmp) / "media"
+        cfg.debug_dir = Path(tmp) / "debug"
+        buf = io.StringIO()
+        with mock.patch("askgo.cli.PID_FILE", pidfile), \
+             mock.patch("askgo.cli.Config.from_env", return_value=cfg), \
+             mock.patch("sys.stderr", buf), \
+             redirect_stdout(io.StringIO()):
+            exit_code = main(argv)
+        return exit_code, buf.getvalue()
+
+    def test_quiet_silences_a_run(self):
+        # `stop` with no pidfile logs one line; --quiet keeps stderr empty.
+        with tempfile.TemporaryDirectory() as d:
+            exit_code, stderr = self._run_stop(["--quiet", "stop"], d)
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(stderr, "")
+
+    def test_run_logs_by_default(self):
+        # The same `stop` with no pidfile logs to stderr unless --quiet is set.
+        with tempfile.TemporaryDirectory() as d:
+            exit_code, stderr = self._run_stop(["stop"], d)
+        self.assertEqual(exit_code, 0)
+        self.assertIn("[askgo]", stderr)
 
 
 if __name__ == "__main__":
